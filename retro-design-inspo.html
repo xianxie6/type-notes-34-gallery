@@ -1,0 +1,2057 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="dark" />
+  <title>DESIGN_INSPO.EXE — 1984 复古桌面设计灵感导航</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap"
+    rel="stylesheet"
+  />
+
+  <!-- Three.js ES Module Import Map -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+
+  <style>
+    /* ==========================================================================
+       1. CSS 变量定义（1984 暖调复古暗房 + 荧光屏色板）
+       ========================================================================== */
+    :root {
+      --bg-deep: #0e0a07;
+      --bg-warm: #24180f;
+
+      /* 绿色荧光屏默认主题（参考图同款深炭绿） */
+      --crt-bg: #0c120d;
+      --crt-bg-alt: #111a13;
+      --crt-fg: #67c978;
+      --crt-fg-dim: #3d7d4a;
+      --crt-fg-bright: #a8f0b2;
+      --crt-border: #3d7d4a;
+      --crt-glow: rgba(103, 201, 120, 0.25);
+      --crt-scanline: rgba(0, 0, 0, 0.26);
+
+      --font-pixel: "Press Start 2P", "Courier New", monospace;
+      --font-term: "VT323", "PingFang SC", "Microsoft YaHei", monospace;
+    }
+
+    /* 琥珀色荧光屏主题 */
+    [data-theme="amber"] {
+      --crt-bg: #171008;
+      --crt-bg-alt: #21160b;
+      --crt-fg: #e5a349;
+      --crt-fg-dim: #8f6224;
+      --crt-fg-bright: #ffd38c;
+      --crt-border: #9c6c29;
+      --crt-glow: rgba(229, 163, 73, 0.28);
+      --crt-scanline: rgba(0, 0, 0, 0.3);
+    }
+
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html,
+    body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: radial-gradient(circle at 46% 38%, var(--bg-warm) 0%, var(--bg-deep) 78%);
+      color: var(--crt-fg);
+      font-family: var(--font-term);
+      user-select: none;
+    }
+
+    /* 3D 舞台 */
+    #stage {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      cursor: grab;
+    }
+
+    #stage:active {
+      cursor: grabbing;
+    }
+
+    #webgl-layer,
+    #css3d-layer {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+
+    #webgl-layer { z-index: 1; }
+    #css3d-layer { z-index: 2; pointer-events: none; }
+
+    /* ==========================================================================
+       2. 顶部暖复古 HUD 控制栏
+       ========================================================================== */
+    .hud-top {
+      position: fixed;
+      top: 14px;
+      left: 16px;
+      right: 16px;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      pointer-events: none;
+      flex-wrap: wrap;
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      pointer-events: auto;
+      flex-wrap: wrap;
+    }
+
+    .hud-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 12px;
+      min-height: 38px;
+      background: rgba(20, 15, 11, 0.84);
+      backdrop-filter: blur(8px);
+      color: var(--crt-fg-bright);
+      border: 1.5px solid var(--crt-border);
+      box-shadow: 0 3px 0 rgba(0, 0, 0, 0.6);
+      font-family: var(--font-pixel);
+      font-size: 9px;
+      letter-spacing: 0.4px;
+      cursor: pointer;
+      transition: transform 0.1s, background-color 0.2s;
+    }
+
+    .hud-btn:hover {
+      background: rgba(38, 29, 21, 0.94);
+      transform: translateY(-1px);
+    }
+
+    .hud-btn.active {
+      background: var(--crt-fg);
+      color: var(--crt-bg);
+    }
+
+    .theme-dot {
+      width: 9px;
+      height: 9px;
+      background: var(--crt-fg);
+      box-shadow: 0 0 8px var(--crt-fg);
+      display: inline-block;
+    }
+
+    .hud-hint {
+      position: fixed;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 20;
+      padding: 5px 14px;
+      background: rgba(18, 13, 9, 0.78);
+      backdrop-filter: blur(6px);
+      border: 1px solid rgba(194, 169, 130, 0.22);
+      color: #d6c5ab;
+      font-family: var(--font-term);
+      font-size: 18px;
+      pointer-events: none;
+      white-space: nowrap;
+    }
+
+    /* ==========================================================================
+       3. 嵌在 3D CRT 显示器内部的交互屏幕 (参考图质感)
+       ========================================================================== */
+    .crt-screen {
+      width: 680px;
+      height: 500px;
+      position: relative;
+      background-color: var(--crt-bg);
+      border-radius: 22px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      pointer-events: auto;
+      box-shadow: inset 0 0 54px rgba(0, 0, 0, 0.92);
+      -webkit-font-smoothing: none;
+    }
+
+    /* 扫描线 + 暗角 + 微弱噪点玻璃感 */
+    .crt-screen::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: 10;
+      pointer-events: none;
+      background:
+        repeating-linear-gradient(
+          0deg,
+          var(--crt-scanline) 0px,
+          var(--crt-scanline) 1px,
+          transparent 1px,
+          transparent 3px
+        ),
+        radial-gradient(
+          ellipse at center,
+          transparent 54%,
+          rgba(0, 0, 0, 0.65) 100%
+        );
+    }
+
+    .crt-screen::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: 11;
+      pointer-events: none;
+      background: rgba(255, 245, 220, 0.018);
+      animation: crtFlicker 0.18s infinite;
+    }
+
+    @keyframes crtFlicker {
+      0%   { opacity: 0.96; }
+      50%  { opacity: 1; }
+      100% { opacity: 0.97; }
+    }
+
+    /* 开机画面 */
+    .boot-screen {
+      position: absolute;
+      inset: 0;
+      z-index: 8;
+      background: #070a08;
+      color: var(--crt-fg);
+      padding: 32px 28px;
+      font-family: var(--font-pixel);
+      font-size: 12px;
+      line-height: 2.2;
+      text-shadow: 0 0 8px var(--crt-glow);
+      transition: opacity 0.25s steps(4, end);
+    }
+
+    .boot-screen.hidden { opacity: 0; pointer-events: none; }
+    .boot-line { opacity: 0; }
+    .boot-line.show { opacity: 1; }
+
+    /* 桌面窗口 */
+    .os-window {
+      position: relative;
+      z-index: 2;
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      margin: 14px 16px;
+      border: 1.5px solid var(--crt-border);
+      background: var(--crt-bg-alt);
+      opacity: 0;
+      transition: opacity 0.2s steps(3, end);
+    }
+
+    .os-window.ready { opacity: 1; }
+
+    .win-titlebar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 12px;
+      background: rgba(103, 201, 120, 0.12);
+      color: var(--crt-fg-bright);
+      border-bottom: 1.5px solid var(--crt-border);
+    }
+
+    .win-title {
+      font-family: var(--font-pixel);
+      font-size: 11px;
+      letter-spacing: 0.8px;
+      text-shadow: 0 0 8px var(--crt-glow);
+    }
+
+    .win-controls {
+      display: flex;
+      gap: 6px;
+    }
+
+    .win-btn {
+      width: 18px;
+      height: 18px;
+      border: 1.5px solid var(--crt-border);
+      color: var(--crt-fg);
+      font-family: var(--font-pixel);
+      font-size: 9px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* 参考图同款：复古五色彩虹分隔条 */
+    .retro-rainbow {
+      height: 6px;
+      width: 100%;
+      background: linear-gradient(
+        180deg,
+        #c94038 0% 20%,
+        #d97828 20% 40%,
+        #d9b438 40% 60%,
+        #4ba65c 60% 80%,
+        #3679a8 80% 100%
+      );
+      opacity: 0.88;
+    }
+
+    .win-body {
+      flex: 1;
+      min-height: 0;
+      padding: 10px 14px 12px;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .win-body::-webkit-scrollbar { width: 7px; }
+    .win-body::-webkit-scrollbar-track { background: var(--crt-bg); }
+    .win-body::-webkit-scrollbar-thumb { background: var(--crt-fg-dim); }
+
+    .site-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .group-title {
+      font-family: var(--font-pixel);
+      font-size: 9px;
+      color: var(--crt-fg);
+      padding-bottom: 3px;
+      border-bottom: 1px dashed var(--crt-fg-dim);
+      letter-spacing: 0.6px;
+    }
+
+    .icon-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 6px;
+    }
+
+    .site-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      text-decoration: none;
+      color: var(--crt-fg);
+      padding: 6px 4px;
+      min-height: 66px;
+      border: 1px solid rgba(103, 201, 120, 0.14);
+      background: rgba(0, 0, 0, 0.16);
+      transition: transform 0.14s steps(2, end), border-color 0.14s, background 0.14s;
+      cursor: pointer;
+    }
+
+    .site-item:hover,
+    .site-item:focus-visible {
+      transform: translateY(-3px);
+      border-color: var(--crt-fg);
+      background: rgba(103, 201, 120, 0.12);
+      outline: none;
+    }
+
+    .site-icon {
+      width: 28px;
+      height: 28px;
+      margin-bottom: 4px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      filter: drop-shadow(0 0 5px var(--crt-glow));
+    }
+
+    .site-name {
+      font-family: var(--font-term);
+      font-size: 17px;
+      line-height: 1.1;
+      padding: 1px 5px;
+      color: var(--crt-fg-bright);
+    }
+
+    .site-item:hover .site-name,
+    .site-item:focus-visible .site-name {
+      background: var(--crt-fg);
+      color: var(--crt-bg);
+    }
+
+    .site-item.is-clicked {
+      animation: pixelClick 0.2s steps(2, end);
+    }
+
+    @keyframes pixelClick {
+      0%   { transform: translateY(-3px) scale(1); }
+      50%  { transform: translateY(1px) scale(0.92); background: var(--crt-fg); }
+      100% { transform: translateY(-3px) scale(1); }
+    }
+
+    .win-statusbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 5px 10px;
+      border-top: 1.5px solid var(--crt-border);
+      background: var(--crt-bg);
+      font-family: var(--font-term);
+      font-size: 18px;
+      color: var(--crt-fg-bright);
+      min-height: 30px;
+    }
+
+    .status-text {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .status-cursor {
+      display: inline-block;
+      width: 9px;
+      height: 14px;
+      background: var(--crt-fg);
+      animation: blinkCursor 0.9s steps(2, start) infinite;
+    }
+
+    @keyframes blinkCursor {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0; }
+    }
+
+    /* ==========================================================================
+       4. 10 个网站的 CRT 复古像素内嵌子页面样式
+       ========================================================================== */
+    .subpage-view {
+      display: none;
+      position: relative;
+      flex: 1;
+      min-height: 0;
+      flex-direction: column;
+    }
+
+    .subpage-view.active {
+      display: flex;
+    }
+
+    .win-body.hidden {
+      display: none;
+    }
+
+    .sub-topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 10px;
+      border-bottom: 1px dashed var(--crt-fg-dim);
+      background: rgba(0, 0, 0, 0.25);
+    }
+
+    .sub-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px 8px;
+      background: transparent;
+      color: var(--crt-fg-bright);
+      border: 1px solid var(--crt-border);
+      font-family: var(--font-pixel);
+      font-size: 8px;
+      text-decoration: none;
+      cursor: pointer;
+    }
+
+    .sub-btn:hover {
+      background: var(--crt-fg);
+      color: var(--crt-bg);
+    }
+
+    .sub-url {
+      font-family: var(--font-term);
+      font-size: 16px;
+      color: var(--crt-fg-dim);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .sub-content {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      padding: 12px 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .sub-content::-webkit-scrollbar { width: 7px; }
+    .sub-content::-webkit-scrollbar-track { background: var(--crt-bg); }
+    .sub-content::-webkit-scrollbar-thumb { background: var(--crt-fg-dim); }
+
+    .sub-content.hidden {
+      display: none;
+    }
+
+    /* 屏幕内嵌原版网站：2D 精确投影对齐层（避免 CSS3D matrix3d 下 iframe 溢出） */
+    .live-iframe-overlay {
+      display: none;
+      position: fixed;
+      z-index: 15;
+      overflow: hidden;
+      background: #ffffff;
+      border-radius: 4px;
+      box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.35);
+    }
+
+    .live-iframe-overlay.active {
+      display: block;
+    }
+
+    .sub-iframe {
+      width: 100%;
+      height: 100%;
+      border: 0;
+      background: #ffffff;
+      display: block;
+    }
+
+    .sub-iframe-placeholder {
+      display: none;
+      flex: 1;
+      min-height: 0;
+    }
+
+    .sub-iframe-placeholder.active {
+      display: block;
+    }
+
+    .robot-dock.hidden {
+      display: none;
+    }
+
+    /* 通用像素卡片与排版组件 */
+    .px-hero {
+      font-family: var(--font-pixel);
+      font-size: 13px;
+      line-height: 1.5;
+      color: var(--crt-fg-bright);
+      text-shadow: 0 0 8px var(--crt-glow);
+    }
+
+    .px-sub {
+      font-size: 17px;
+      color: var(--crt-fg);
+      line-height: 1.25;
+    }
+
+    .px-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .px-pill {
+      padding: 2px 7px;
+      border: 1px solid var(--crt-fg-dim);
+      font-family: var(--font-pixel);
+      font-size: 7.5px;
+      color: var(--crt-fg);
+      background: transparent;
+      cursor: pointer;
+    }
+
+    .px-pill.active,
+    .px-pill:hover {
+      background: var(--crt-fg);
+      color: var(--crt-bg);
+    }
+
+    .px-card {
+      border: 1px solid var(--crt-fg-dim);
+      background: rgba(0, 0, 0, 0.22);
+      padding: 8px;
+    }
+
+    /* Cosmos 悬浮环绕卡片布局 */
+    .cosmos-stage {
+      position: relative;
+      min-height: 290px;
+      border: 1px dashed var(--crt-fg-dim);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 20px;
+      gap: 10px;
+      overflow: hidden;
+    }
+
+    .cosmos-float {
+      position: absolute;
+      width: 44px;
+      height: 44px;
+      border: 1px solid var(--crt-fg);
+      background: rgba(103, 201, 120, 0.12);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      box-shadow: 0 0 8px var(--crt-glow);
+    }
+
+    .cosmos-search {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      border: 1.5px solid var(--crt-fg);
+      padding: 5px 12px;
+      width: 72%;
+      background: var(--crt-bg);
+      font-size: 17px;
+      color: var(--crt-fg-bright);
+    }
+
+    /* Savee 瀑布流 / Are.na 网格 / Mobbin 三联屏 */
+    .px-grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .px-grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .px-phone {
+      border: 1.5px solid var(--crt-fg);
+      border-radius: 6px;
+      padding: 6px;
+      min-height: 150px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      background: rgba(0, 0, 0, 0.28);
+    }
+
+    .px-bar-track {
+      height: 10px;
+      border: 1px solid var(--crt-fg-dim);
+      background: var(--crt-bg);
+      margin-top: 3px;
+    }
+
+    .px-bar-fill {
+      height: 100%;
+      background: var(--crt-fg);
+    }
+
+    /* Wiki Spy 互动寻宝画布 */
+    .wikispy-arena {
+      position: relative;
+      height: 195px;
+      border: 1.5px solid var(--crt-fg-dim);
+      background: rgba(0, 0, 0, 0.3);
+      overflow: hidden;
+    }
+
+    .wikispy-obj {
+      position: absolute;
+      padding: 4px 6px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--crt-fg-bright);
+      font-family: var(--font-pixel);
+      font-size: 10px;
+      cursor: pointer;
+    }
+
+    .wikispy-obj:hover {
+      border-color: var(--crt-fg);
+      background: rgba(103, 201, 120, 0.18);
+    }
+
+    .wikispy-obj.found {
+      background: var(--crt-fg);
+      color: var(--crt-bg);
+    }
+
+    /* 详情页居中位置：复古像素侧脸猿猴按钮（无文字、无气泡） */
+    .robot-dock {
+      position: absolute;
+      left: 50%;
+      bottom: 10px;
+      transform: translateX(-50%);
+      z-index: 6;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+    }
+
+    .robot-btn {
+      pointer-events: auto;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 52px;
+      height: 52px;
+      padding: 4px;
+      background: rgba(12, 18, 13, 0.88);
+      color: var(--crt-fg-bright);
+      border: 1.5px solid var(--crt-fg);
+      border-radius: 50%;
+      box-shadow: 0 0 14px var(--crt-glow);
+      text-decoration: none;
+      cursor: pointer;
+      transition: transform 0.14s steps(2, end), background 0.15s, box-shadow 0.15s;
+      animation: apeBreath 2.4s ease-in-out infinite;
+    }
+
+    @keyframes apeBreath {
+      0%, 100% {
+        box-shadow: 0 0 8px var(--crt-glow), 0 0 18px var(--crt-glow), inset 0 0 6px var(--crt-glow);
+        transform: scale(1);
+      }
+      50% {
+        box-shadow: 0 0 16px var(--crt-fg), 0 0 34px var(--crt-fg), inset 0 0 12px var(--crt-glow);
+        transform: scale(1.06);
+      }
+    }
+
+    .robot-btn.clicked {
+      animation: none;
+    }
+
+    .robot-btn:hover {
+      transform: scale(1.08);
+      background: rgba(103, 201, 120, 0.22);
+      box-shadow: 0 0 20px var(--crt-fg);
+    }
+
+    .robot-btn.speaking {
+      background: var(--crt-fg);
+      color: var(--crt-bg);
+      animation: robotTalk 0.28s steps(2, end) infinite;
+    }
+
+    @keyframes robotTalk {
+      0%, 100% { transform: scale(1.05); }
+      50% { transform: scale(1.12); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .crt-screen::after, .status-cursor { animation: none !important; }
+      .boot-screen { display: none !important; }
+      .os-window { opacity: 1 !important; }
+    }
+  </style>
+</head>
+<body>
+  <!-- 顶部视角与荧光屏控制栏 -->
+  <div class="hud-top">
+    <div class="hud-group" role="toolbar" aria-label="相机视角控制">
+      <button type="button" class="hud-btn active" data-view="front">正面全景</button>
+      <button type="button" class="hud-btn" data-view="screen">聚焦屏幕</button>
+      <button type="button" class="hud-btn" data-view="back">背面特写</button>
+      <button type="button" class="hud-btn" id="autoRotateBtn" aria-pressed="false">360° 巡航</button>
+    </div>
+    <div class="hud-group">
+      <button type="button" id="themeToggle" class="hud-btn" aria-pressed="false">
+        <span class="theme-dot" aria-hidden="true"></span>
+        <span id="themeLabel">GREEN CRT</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- 3D 舞台 -->
+  <div id="stage">
+    <div id="webgl-layer"></div>
+    <div id="css3d-layer"></div>
+  </div>
+
+  <!-- 原版网站 2D 精确投影对齐层（严丝合缝贴合 3D CRT 屏幕内框） -->
+  <div class="live-iframe-overlay" id="liveIframeOverlay">
+    <iframe
+      class="sub-iframe"
+      id="subIframe"
+      title="原版设计网站预览"
+      sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
+    ></iframe>
+  </div>
+
+  <!-- 底部操作提示 -->
+  <div class="hud-hint">左键拖拽 360° 环绕 · 滚轮缩放 · 右键平移 · 直接点击屏幕内 10 个网站图标</div>
+
+  <!-- 屏幕 DOM 模板 -->
+  <template id="crt-screen-template">
+    <div class="crt-screen" id="crtScreenEl">
+      <div class="boot-screen" id="bootScreen" aria-hidden="true">
+        <div class="boot-line">RETRO SYSTEMS 1984 (C)</div>
+        <div class="boot-line">MEMORY TEST: 640K OK</div>
+        <div class="boot-line">BOOTING...</div>
+        <div class="boot-line">LOADING DESIGN_INSPO.EXE ... READY.</div>
+      </div>
+
+      <div class="os-window" id="osWindow" role="region" aria-label="DESIGN_INSPO.EXE 窗口">
+        <header class="win-titlebar">
+          <h1 class="win-title">DESIGN_INSPO.EXE</h1>
+          <div class="win-controls" aria-hidden="true">
+            <span class="win-btn">_</span>
+            <span class="win-btn">□</span>
+            <span class="win-btn">×</span>
+          </div>
+        </header>
+        <div class="retro-rainbow" aria-hidden="true"></div>
+
+        <div class="win-body">
+          <section class="site-group">
+            <h2 class="group-title">A. 视觉灵感</h2>
+            <div class="icon-grid">
+              <a class="site-item" href="https://savee.it" target="_blank" rel="noopener" data-desc="Savee：设计师的高质量视觉收藏站" aria-label="Savee，设计师的高质量视觉收藏站">
+                <span class="site-icon"><svg viewBox="0 0 16 16" width="26" height="26" shape-rendering="crispEdges"><rect x="2" y="2" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2"/><rect x="4" y="4" width="3" height="3" fill="currentColor"/><rect x="9" y="4" width="3" height="5" fill="currentColor"/><rect x="4" y="9" width="3" height="3" fill="currentColor"/><rect x="9" y="11" width="3" height="1" fill="currentColor"/></svg></span>
+                <span class="site-name">Savee</span>
+              </a>
+              <a class="site-item" href="https://www.cosmos.so" target="_blank" rel="noopener" data-desc="Cosmos：气质优先的创意灵感板" aria-label="Cosmos，气质优先的创意灵感板">
+                <span class="site-icon"><svg viewBox="0 0 16 16" width="26" height="26" shape-rendering="crispEdges"><rect x="7" y="1" width="2" height="14" fill="currentColor"/><rect x="1" y="7" width="14" height="2" fill="currentColor"/><rect x="3" y="3" width="2" height="2" fill="currentColor"/><rect x="11" y="3" width="2" height="2" fill="currentColor"/><rect x="3" y="11" width="2" height="2" fill="currentColor"/><rect x="11" y="11" width="2" height="2" fill="currentColor"/></svg></span>
+                <span class="site-name">Cosmos</span>
+              </a>
+            </div>
+          </section>
+
+          <section class="site-group">
+            <h2 class="group-title">B. 收藏与整理</h2>
+            <div class="icon-grid">
+              <a class="site-item" href="https://www.are.na" target="_blank" rel="noopener" data-desc="Are.na：无算法的素材收集与连接工具" aria-label="Are.na，无算法的素材收集与连接工具">
+                <span class="site-icon"><svg viewBox="0 0 16 16" width="26" height="26" shape-rendering="crispEdges"><rect x="2" y="3" width="5" height="4" fill="currentColor"/><rect x="9" y="3" width="5" height="4" fill="currentColor"/><rect x="7" y="4" width="2" height="2" fill="currentColor" opacity="0.6"/><rect x="5" y="9" width="6" height="4" fill="currentColor"/><rect x="7" y="7" width="2" height="2" fill="currentColor" opacity="0.6"/></svg></span>
+                <span class="site-name">Are.na</span>
+              </a>
+            </div>
+          </section>
+
+          <section class="site-group">
+            <h2 class="group-title">C. 网页与交互</h2>
+            <div class="icon-grid">
+              <a class="site-item" href="https://www.awwwards.com" target="_blank" rel="noopener" data-desc="Awwwards：前沿网页设计奖项与作品库" aria-label="Awwwards，前沿网页设计奖项与作品库">
+                <span class="site-icon"><svg viewBox="0 0 16 16" width="26" height="26" shape-rendering="crispEdges"><rect x="4" y="2" width="8" height="6" fill="currentColor"/><rect x="2" y="3" width="2" height="3" fill="currentColor"/><rect x="12" y="3" width="2" height="3" fill="currentColor"/><rect x="7" y="8" width="2" height="4" fill="currentColor"/><rect x="4" y="12" width="8" height="2" fill="currentColor"/></svg></span>
+                <span class="site-name">Awwwards</span>
+              </a>
+              <a class="site-item" href="https://neal.fun/wiki-spy/" target="_blank" rel="noopener" data-desc="Wiki Spy：约 4.4 万张维基百科抠图物体的趣味检索" aria-label="Wiki Spy，约 4.4 万张维基百科抠图物体的趣味检索">
+                <span class="site-icon"><svg viewBox="0 0 16 16" width="26" height="26" shape-rendering="crispEdges"><rect x="4" y="2" width="6" height="2" fill="currentColor"/><rect x="2" y="4" width="2" height="6" fill="currentColor"/><rect x="10" y="4" width="2" height="6" fill="currentColor"/><rect x="4" y="10" width="6" height="2" fill="currentColor"/><rect x="11" y="11" width="2" height="2" fill="currentColor"/><rect x="13" y="13" width="2" height="2" fill="currentColor"/></svg></span>
+                <span class="site-name">Wiki Spy</span>
+              </a>
+              <a class="site-item" href="https://mobbin.com" target="_blank" rel="noopener" data-desc="Mobbin：真实 App 与网页的界面流程库" aria-label="Mobbin（UI 界面参考），真实 App 与网页的界面流程库">
+                <span class="site-icon"><svg viewBox="0 0 16 16" width="26" height="26" shape-rendering="crispEdges"><rect x="4" y="1" width="8" height="14" fill="none" stroke="currentColor" stroke-width="2"/><rect x="6" y="4" width="4" height="2" fill="currentColor"/><rect x="6" y="7" width="4" height="3" fill="currentColor"/><rect x="7" y="12" width="2" height="1" fill="currentColor"/></svg></span>
+                <span class="site-name">Mobbin（UI 界面参考）</span>
+              </a>
+            </div>
+          </section>
+
+          <section class="site-group">
+            <h2 class="group-title">D. 历史与档案素材</h2>
+            <div class="icon-grid">
+              <a class="site-item" href="https://archive.org" target="_blank" rel="noopener" data-desc="Internet Archive：旧杂志、网页、书籍的一手档案" aria-label="Internet Archive，旧杂志、网页、书籍的一手档案">
+                <span class="site-icon"><svg viewBox="0 0 16 16" width="26" height="26" shape-rendering="crispEdges"><rect x="2" y="2" width="12" height="2" fill="currentColor"/><rect x="3" y="5" width="2" height="7" fill="currentColor"/><rect x="7" y="5" width="2" height="7" fill="currentColor"/><rect x="11" y="5" width="2" height="7" fill="currentColor"/><rect x="1" y="13" width="14" height="2" fill="currentColor"/></svg></span>
+                <span class="site-name">Internet Archive</span>
+              </a>
+              <a class="site-item" href="https://publicdomainreview.org" target="_blank" rel="noopener" data-desc="The Public Domain Review：公版领域的策展式素材" aria-label="The Public Domain Review，公版领域的策展式素材">
+                <span class="site-icon"><svg viewBox="0 0 16 16" width="26" height="26" shape-rendering="crispEdges"><rect x="2" y="2" width="5" height="11" fill="none" stroke="currentColor" stroke-width="2"/><rect x="9" y="2" width="5" height="11" fill="none" stroke="currentColor" stroke-width="2"/><rect x="7" y="4" width="2" height="9" fill="currentColor"/></svg></span>
+                <span class="site-name">The Public Domain Review</span>
+              </a>
+            </div>
+          </section>
+
+          <section class="site-group">
+            <h2 class="group-title">E. 产品与行业</h2>
+            <div class="icon-grid">
+              <a class="site-item" href="https://www.design-museum.com" target="_blank" rel="noopener" data-desc="Vitra Design Museum Collection：经典家具与设计师馆藏" aria-label="Vitra Design Museum Collection，经典家具与设计师馆藏">
+                <span class="site-icon"><svg viewBox="0 0 16 16" width="26" height="26" shape-rendering="crispEdges"><rect x="4" y="2" width="2" height="12" fill="currentColor"/><rect x="4" y="8" width="8" height="2" fill="currentColor"/><rect x="10" y="8" width="2" height="6" fill="currentColor"/><rect x="6" y="3" width="4" height="3" fill="currentColor" opacity="0.7"/></svg></span>
+                <span class="site-name">Vitra Design Museum Collection</span>
+              </a>
+              <a class="site-item" href="https://www.itsnicethat.com" target="_blank" rel="noopener" data-desc="It's Nice That：平面、插画、品牌的行业动态与案例" aria-label="It's Nice That，平面、插画、品牌的行业动态与案例">
+                <span class="site-icon"><svg viewBox="0 0 16 16" width="26" height="26" shape-rendering="crispEdges"><rect x="2" y="2" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2"/><rect x="4" y="4" width="8" height="2" fill="currentColor"/><rect x="4" y="8" width="3" height="4" fill="currentColor"/><rect x="9" y="8" width="3" height="1" fill="currentColor"/><rect x="9" y="10" width="3" height="2" fill="currentColor"/></svg></span>
+                <span class="site-name">It's Nice That</span>
+              </a>
+            </div>
+          </section>
+        </div>
+
+        <!-- 10 个网站的复古像素内嵌预览视图 -->
+        <div class="subpage-view" id="subpageView" aria-live="polite">
+          <div class="sub-topbar">
+            <button type="button" class="sub-btn" id="subBackBtn">← BACK</button>
+            <span class="sub-url" id="subUrlText">https://...</span>
+            <a class="sub-btn" id="subRealLink" href="#" target="_blank" rel="noopener">OPEN REAL ↗</a>
+          </div>
+          <div class="sub-content" id="subContent"></div>
+
+          <!-- 原版网站在 CRT 屏幕内的占位框（用于实时计算 2D 投影坐标） -->
+          <div class="sub-iframe-placeholder" id="subIframeWrap"></div>
+
+          <!-- 复古像素风侧脸猿猴按钮（居中、无文字、Hover/点击发声、点击在屏幕内直达原站） -->
+          <div class="robot-dock" id="robotDock">
+            <a
+              class="robot-btn"
+              id="robotAgentBtn"
+              href="#"
+              target="_blank"
+              rel="noopener"
+              aria-label="复古像素猿猴：悬停或点击收听来自2027年的Agent时代语音，点击跳转到原版设计网站"
+            >
+              <svg viewBox="0 0 20 20" width="38" height="38" shape-rendering="crispEdges" aria-hidden="true">
+                <!-- 像素颗粒头颅与肩颈轮廓（侧脸朝右） -->
+                <rect x="6" y="2" width="7" height="1" fill="currentColor" opacity="0.55" />
+                <rect x="4" y="3" width="10" height="2" fill="currentColor" opacity="0.72" />
+                <rect x="3" y="5" width="12" height="2" fill="currentColor" opacity="0.82" />
+                <rect x="2" y="7" width="14" height="3" fill="currentColor" opacity="0.88" />
+                <rect x="2" y="10" width="15" height="3" fill="currentColor" opacity="0.9" />
+                <rect x="3" y="13" width="13" height="2" fill="currentColor" opacity="0.85" />
+                <rect x="1" y="15" width="11" height="2" fill="currentColor" opacity="0.65" />
+                <rect x="0" y="17" width="10" height="2" fill="currentColor" opacity="0.45" />
+                <!-- 标志性深色圆耳 -->
+                <rect x="4" y="7" width="3" height="4" fill="var(--crt-bg)" />
+                <rect x="5" y="8" width="1" height="2" fill="currentColor" opacity="0.35" />
+                <!-- 深色面颊、眉骨与吻部 -->
+                <rect x="10" y="6" width="6" height="4" fill="var(--crt-bg)" />
+                <rect x="11" y="10" width="6" height="4" fill="var(--crt-bg)" />
+                <rect x="12" y="14" width="4" height="1" fill="var(--crt-bg)" />
+                <!-- 鼻孔与细嘴线 -->
+                <rect x="14" y="10" width="1" height="1" fill="currentColor" opacity="0.7" />
+                <rect x="13" y="13" width="4" height="1" fill="currentColor" opacity="0.85" />
+              </svg>
+            </a>
+          </div>
+        </div>
+
+        <footer class="win-statusbar" aria-live="polite">
+          <span class="status-text" id="statusText">10 items</span>
+          <span class="status-cursor" aria-hidden="true"></span>
+        </footer>
+      </div>
+    </div>
+  </template>
+
+  <script type="module">
+    import * as THREE from "three";
+    import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+    import { CSS3DRenderer, CSS3DObject } from "three/addons/renderers/CSS3DRenderer.js";
+    import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
+
+    /* ========================================================================
+       1. 场景、相机与双渲染器
+       ======================================================================== */
+    const stage = document.getElementById("stage");
+    const webglLayer = document.getElementById("webgl-layer");
+    const css3dLayer = document.getElementById("css3d-layer");
+
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.FogExp2(0x100b08, 0.032);
+    const cssScene = new THREE.Scene();
+
+    const camera = new THREE.PerspectiveCamera(35, window.innerWidth / window.innerHeight, 0.1, 100);
+    camera.position.set(0.45, 2.55, 9.2);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.06;
+    webglLayer.appendChild(renderer.domElement);
+
+    const cssRenderer = new CSS3DRenderer();
+    cssRenderer.setSize(window.innerWidth, window.innerHeight);
+    css3dLayer.appendChild(cssRenderer.domElement);
+
+    const controls = new OrbitControls(camera, stage);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.06;
+    controls.target.set(0, 1.75, 0.25);
+    controls.minDistance = 3.2;
+    controls.maxDistance = 15;
+    controls.maxPolarAngle = Math.PI * 0.49;
+    controls.autoRotateSpeed = 1.25;
+
+    /* ========================================================================
+       2. 程序化 PBR 贴图（做旧米白塑料、深胡桃木桌面、马克杯/软盘/铭牌贴纸）
+       ======================================================================== */
+    function makePlasticTexture() {
+      const c = document.createElement("canvas");
+      c.width = c.height = 256;
+      const ctx = c.getContext("2d");
+      const img = ctx.createImageData(256, 256);
+      for (let i = 0; i < img.data.length; i += 4) {
+        const v = 118 + Math.floor(Math.random() * 34);
+        img.data[i] = v;
+        img.data[i + 1] = v - 2;
+        img.data[i + 2] = v - 6;
+        img.data[i + 3] = 255;
+      }
+      ctx.putImageData(img, 0, 0);
+      const t = new THREE.CanvasTexture(c);
+      t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      t.repeat.set(5, 5);
+      return t;
+    }
+
+    function makeWoodTexture() {
+      const c = document.createElement("canvas");
+      c.width = 512;
+      c.height = 512;
+      const ctx = c.getContext("2d");
+      ctx.fillStyle = "#2b1c12";
+      ctx.fillRect(0, 0, 512, 512);
+      for (let y = 0; y < 512; y += 2) {
+        const shade = 26 + Math.sin(y * 0.06) * 8 + Math.random() * 10;
+        ctx.fillStyle = `rgb(${shade + 18}, ${shade + 4}, ${shade - 8})`;
+        ctx.fillRect(0, y, 512, 2);
+      }
+      const t = new THREE.CanvasTexture(c);
+      t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      t.repeat.set(3, 3);
+      return t;
+    }
+
+    function makeLabelTexture(title, sub, withRainbow = true, bg = "#cbb896", fg = "#211912") {
+      const c = document.createElement("canvas");
+      c.width = 512;
+      c.height = 256;
+      const ctx = c.getContext("2d");
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, 512, 256);
+      ctx.fillStyle = fg;
+      ctx.font = "bold 54px monospace";
+      ctx.fillText(title, 36, 108);
+      if (sub) {
+        ctx.font = "bold 32px monospace";
+        ctx.fillText(sub, 36, 158);
+      }
+      if (withRainbow) {
+        const colors = ["#c94038", "#d97828", "#d9b438", "#4ba65c", "#3679a8"];
+        colors.forEach((col, i) => {
+          ctx.fillStyle = col;
+          ctx.fillRect(36, 186 + i * 9, 440, 9);
+        });
+      }
+      return new THREE.CanvasTexture(c);
+    }
+
+    const plasticBump = makePlasticTexture();
+    const woodMap = makeWoodTexture();
+
+    // 质感材质库（参考图暖调做旧 ABS 塑料 + 深咖键帽 + 暗黑哑光金属）
+    const matBeige = new THREE.MeshStandardMaterial({
+      color: 0xc2aa84,
+      roughness: 0.64,
+      metalness: 0.04,
+      bumpMap: plasticBump,
+      bumpScale: 0.006,
+    });
+
+    const matBeigeDark = new THREE.MeshStandardMaterial({
+      color: 0xa48d68,
+      roughness: 0.74,
+      metalness: 0.05,
+      bumpMap: plasticBump,
+      bumpScale: 0.007,
+    });
+
+    const matKeyBrown = new THREE.MeshStandardMaterial({
+      color: 0x261d17,
+      roughness: 0.48,
+      metalness: 0.08,
+      bumpMap: plasticBump,
+      bumpScale: 0.002,
+    });
+
+    const matKeyBrownAlt = new THREE.MeshStandardMaterial({
+      color: 0x352920,
+      roughness: 0.54,
+      metalness: 0.06,
+    });
+
+    const matDarkMetal = new THREE.MeshStandardMaterial({
+      color: 0x1e1c1a,
+      roughness: 0.45,
+      metalness: 0.65,
+    });
+
+    const matSteel = new THREE.MeshStandardMaterial({
+      color: 0x8a8780,
+      roughness: 0.35,
+      metalness: 0.8,
+    });
+
+    const matRedBtn = new THREE.MeshStandardMaterial({
+      color: 0xc43628,
+      roughness: 0.32,
+      metalness: 0.08,
+    });
+
+    const matLedRed = new THREE.MeshStandardMaterial({
+      color: 0xff4030,
+      emissive: 0xff3020,
+      emissiveIntensity: 2.4,
+      roughness: 0.2,
+    });
+
+    /* ========================================================================
+       3. 暖调暗房布光（左侧复古台灯暖光 + 柔暖主光 + 屏幕荧光溢光）
+       ======================================================================== */
+    scene.add(new THREE.AmbientLight(0x5c4636, 0.62));
+
+    // 柔和顶部暖光
+    const keyLight = new THREE.DirectionalLight(0xffdfb8, 1.35);
+    keyLight.position.set(4.5, 8.5, 5.5);
+    keyLight.castShadow = true;
+    keyLight.shadow.mapSize.set(2048, 2048);
+    keyLight.shadow.camera.left = -6.5;
+    keyLight.shadow.camera.right = 6.5;
+    keyLight.shadow.camera.top = 6.5;
+    keyLight.shadow.camera.bottom = -6.5;
+    keyLight.shadow.bias = -0.0005;
+    scene.add(keyLight);
+
+    // 背面轮廓微光（方便转到背面看散热孔与大屁股）
+    const rimLight = new THREE.DirectionalLight(0xffb470, 0.72);
+    rimLight.position.set(-3, 5.5, -7);
+    scene.add(rimLight);
+
+    // 吊灯的真实暖黄钨丝聚光灯 + 灯罩内柔光
+    const lampLight = new THREE.SpotLight(0xffb156, 18, 14, Math.PI * 0.34, 0.65, 1.35);
+    lampLight.position.set(0, 4.35, 0.55);
+    lampLight.target.position.set(0, 0.4, 0.55);
+    lampLight.castShadow = true;
+    lampLight.shadow.mapSize.set(1024, 1024);
+    lampLight.shadow.bias = -0.0005;
+    scene.add(lampLight);
+    scene.add(lampLight.target);
+
+    const bulbGlowLight = new THREE.PointLight(0xffa640, 1.8, 5.5, 1.6);
+    bulbGlowLight.position.set(0, 4.18, 0.55);
+    scene.add(bulbGlowLight);
+
+    // CRT 屏幕荧光溢光
+    const crtGlowLight = new THREE.PointLight(0x67c978, 1.15, 5.5, 1.8);
+    crtGlowLight.position.set(0, 2.15, 1.35);
+    scene.add(crtGlowLight);
+
+    /* ========================================================================
+       4. 深胡桃木实木方桌（带桌腿）
+       ======================================================================== */
+    const deskMat = new THREE.MeshStandardMaterial({
+      map: woodMap,
+      roughness: 0.78,
+      metalness: 0.05,
+      bumpMap: woodMap,
+      bumpScale: 0.015,
+    });
+
+    const desk = new THREE.Mesh(
+      new RoundedBoxGeometry(11.6, 0.36, 7.6, 4, 0.06),
+      deskMat
+    );
+    desk.position.set(0, -0.18, 0.45);
+    desk.receiveShadow = true;
+    desk.castShadow = true;
+    scene.add(desk);
+
+    // 四条实木方桌腿
+    [[-5.2, -2.8], [5.2, -2.8], [-5.2, 3.7], [5.2, 3.7]].forEach(([lx, lz]) => {
+      const leg = new THREE.Mesh(new RoundedBoxGeometry(0.36, 3.2, 0.36, 3, 0.04), deskMat);
+      leg.position.set(lx, -1.9, lz);
+      leg.receiveShadow = true;
+      scene.add(leg);
+    });
+
+    /* ========================================================================
+       5. 3D 复古电脑与经典桌面道具建模（全面采用圆角 RoundedBoxGeometry）
+       ======================================================================== */
+    const pcGroup = new THREE.Group();
+    scene.add(pcGroup);
+
+    function addRounded(parent, w, h, d, r, mat, x, y, z, shadow = true) {
+      const mesh = new THREE.Mesh(new RoundedBoxGeometry(w, h, d, 4, r), mat);
+      mesh.position.set(x, y, z);
+      mesh.castShadow = shadow;
+      mesh.receiveShadow = shadow;
+      parent.add(mesh);
+      return mesh;
+    }
+
+    // --- 5.1 圆角 CRT 显示器（正面内凹框 + 1984 铭文 + 梯形大屁股 + 散热孔） ---
+    const monitor = new THREE.Group();
+    monitor.position.set(0, 2.28, -0.55);
+    pcGroup.add(monitor);
+
+    const scrW = 2.66;
+    const scrH = 1.96;
+
+    // 底座旋转盘
+    const standBase = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.12, 0.16, 36), matBeigeDark);
+    standBase.position.set(0, 0.08, -0.65);
+    standBase.castShadow = true;
+    standBase.receiveShadow = true;
+    pcGroup.add(standBase);
+
+    const standNeck = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.62, 0.95, 32), matBeigeDark);
+    standNeck.position.set(0, 0.62, -0.65);
+    standNeck.castShadow = true;
+    pcGroup.add(standNeck);
+
+    // 显示器圆角四边框（围出真实内凹深度）
+    addRounded(monitor, 3.26, 0.34, 0.76, 0.08, matBeige, 0, scrH / 2 + 0.16, 0.35);
+    addRounded(monitor, 3.26, 0.42, 0.76, 0.08, matBeige, 0, -(scrH / 2 + 0.2), 0.35);
+    addRounded(monitor, 0.31, scrH + 0.12, 0.76, 0.08, matBeige, -(scrW / 2 + 0.15), 0, 0.35);
+    addRounded(monitor, 0.31, scrH + 0.12, 0.76, 0.08, matBeige, scrW / 2 + 0.15, 0, 0.35);
+
+    // 内凹深色斜面框 + 玻璃背板
+    addRounded(monitor, scrW + 0.12, 0.08, 0.22, 0.02, matBeigeDark, 0, scrH / 2 + 0.02, 0.64);
+    addRounded(monitor, scrW + 0.12, 0.08, 0.22, 0.02, matBeigeDark, 0, -(scrH / 2 + 0.02), 0.64);
+    addRounded(monitor, 0.08, scrH + 0.04, 0.22, 0.02, matBeigeDark, -(scrW / 2 + 0.02), 0, 0.64);
+    addRounded(monitor, 0.08, scrH + 0.04, 0.22, 0.02, matBeigeDark, scrW / 2 + 0.02, 0, 0.64);
+    addRounded(monitor, scrW + 0.08, scrH + 0.08, 0.08, 0.02, matDarkMetal, 0, 0, 0.54);
+
+    // CRT 经典梯形圆角大屁股
+    addRounded(monitor, 2.94, 2.38, 0.94, 0.12, matBeige, 0, 0.02, -0.45);
+    addRounded(monitor, 2.32, 1.88, 0.74, 0.12, matBeige, 0, 0.02, -1.24);
+    addRounded(monitor, 1.54, 1.22, 0.38, 0.08, matBeigeDark, 0, 0.02, -1.75);
+
+    // 顶部与两侧散热百叶窗
+    for (let i = 0; i < 10; i++) {
+      addRounded(monitor, 2.05, 0.03, 0.04, 0.01, matDarkMetal, 0, 1.22, -0.18 - i * 0.08, false);
+    }
+    for (let side of [-1, 1]) {
+      for (let i = 0; i < 7; i++) {
+        addRounded(monitor, 0.04, 0.92, 0.04, 0.01, matDarkMetal, side * 1.48, 0.15, -0.15 - i * 0.1, false);
+      }
+    }
+    // 背面铭牌与接口
+    const backBadge = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.76, 0.38),
+      new THREE.MeshStandardMaterial({ map: makeLabelTexture("RETRO-84", "CRT MONITOR", true) })
+    );
+    backBadge.position.set(0, 0.18, -1.95);
+    backBadge.rotation.y = Math.PI;
+    monitor.add(backBadge);
+    addRounded(monitor, 0.22, 0.16, 0.05, 0.01, matDarkMetal, -0.26, -0.26, -1.95, false);
+    addRounded(monitor, 0.28, 0.14, 0.05, 0.01, matSteel, 0.24, -0.26, -1.95, false);
+
+    // 显示器前下角按钮与 1984 贴标
+    for (let i = 0; i < 3; i++) {
+      addRounded(monitor, 0.13, 0.07, 0.06, 0.015, matBeigeDark, 0.76 + i * 0.18, -1.18, 0.72);
+    }
+    const powerLedMesh = addRounded(monitor, 0.08, 0.08, 0.06, 0.02, matLedRed, 1.38, -1.18, 0.72, false);
+
+    // --- 5.2 Commodore 64 风格圆润“面包箱”主机键盘（深咖色立体键帽 + 彩虹铭牌） ---
+    const c64 = new THREE.Group();
+    c64.position.set(0, 0.24, 1.45);
+    pcGroup.add(c64);
+
+    // 主机身（圆角面包箱）
+    addRounded(c64, 3.65, 0.44, 1.85, 0.11, matBeige, 0, 0, 0);
+    // 顶部通风槽装饰
+    for (let i = 0; i < 6; i++) {
+      addRounded(c64, 3.35, 0.025, 0.035, 0.008, matBeigeDark, 0, 0.225, -0.78 + i * 0.055, false);
+    }
+    // 经典彩虹金属铭牌条（C64 风格）
+    const c64Badge = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.15, 0.14),
+      new THREE.MeshStandardMaterial({
+        map: makeLabelTexture("RETRO 64", "", true, "#231c17", "#e6d8be"),
+        roughness: 0.4,
+      })
+    );
+    c64Badge.position.set(-0.98, 0.226, -0.44);
+    c64Badge.rotation.x = -Math.PI / 2;
+    c64.add(c64Badge);
+
+    // 右上角红色电源指示灯
+    addRounded(c64, 0.09, 0.04, 0.09, 0.015, matLedRed, 1.42, 0.226, -0.44, false);
+
+    // 深色键盘凹槽
+    addRounded(c64, 3.32, 0.06, 1.12, 0.03, matDarkMetal, 0, 0.21, 0.22);
+
+    // 逐行生成参考图同款的深咖色立体键帽
+    const keyRows = [
+      { z: -0.18, keys: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1.6] },
+      { z: 0.0,   keys: [1.3, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1.3] },
+      { z: 0.18,  keys: [1.5, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2.1] },
+      { z: 0.36,  keys: [1.9, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2.7] },
+      { z: 0.54,  keys: [1.5, 1.2, 6.8, 1.2, 1.5] },
+    ];
+
+    const u = 0.205;
+    const gap = 0.024;
+    keyRows.forEach((row) => {
+      const total = row.keys.reduce((a, b) => a + b, 0);
+      let cur = -(total * u) / 2 - 0.14;
+      row.keys.forEach((wUnit) => {
+        const kw = wUnit * u - gap;
+        addRounded(
+          c64,
+          kw,
+          0.11,
+          0.145,
+          0.022,
+          wUnit > 1.2 && wUnit < 5 ? matKeyBrownAlt : matKeyBrown,
+          cur + (wUnit * u) / 2,
+          0.265,
+          row.z
+        );
+        cur += wUnit * u;
+      });
+    });
+
+    // 右侧独立 4 颗经典功能键 (F1/F3/F5/F7)
+    for (let i = 0; i < 4; i++) {
+      addRounded(c64, 0.24, 0.11, 0.15, 0.022, matKeyBrownAlt, 1.44, 0.265, -0.18 + i * 0.185);
+    }
+
+    // --- 5.3 复古工业风搪瓷黄铜吊灯（LatheGeometry 圆润曲面灯罩 + 爱迪生灯泡） ---
+    const pendantLamp = new THREE.Group();
+    pendantLamp.position.set(0, 4.5, 0.55);
+    pcGroup.add(pendantLamp);
+
+    const matBrass = new THREE.MeshStandardMaterial({
+      color: 0xb88b4a,
+      roughness: 0.32,
+      metalness: 0.82,
+    });
+
+    const matEnamelOuter = new THREE.MeshStandardMaterial({
+      color: 0x1e2b22, // 复古暗墨绿搪瓷，呼应 CRT 荧光绿与暖木桌
+      roughness: 0.28,
+      metalness: 0.35,
+      side: THREE.FrontSide,
+    });
+
+    const matEnamelInner = new THREE.MeshStandardMaterial({
+      color: 0xf4e4c1,
+      emissive: 0xffa840,
+      emissiveIntensity: 0.22,
+      roughness: 0.42,
+      metalness: 0.1,
+      side: THREE.BackSide,
+    });
+
+    // 编织吊线（从顶部垂下）
+    const cord = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.024, 0.024, 4.2, 12),
+      matDarkMetal
+    );
+    cord.position.y = 2.45;
+    pendantLamp.add(cord);
+
+    // 做旧黄铜阶梯灯头（旋转体）
+    const socketPoints = [
+      new THREE.Vector2(0.03, 0.48),
+      new THREE.Vector2(0.08, 0.44),
+      new THREE.Vector2(0.09, 0.34),
+      new THREE.Vector2(0.14, 0.28),
+      new THREE.Vector2(0.14, 0.14),
+      new THREE.Vector2(0.18, 0.10),
+      new THREE.Vector2(0.18, 0.02),
+    ];
+    const brassSocket = new THREE.Mesh(new THREE.LatheGeometry(socketPoints, 32), matBrass);
+    brassSocket.castShadow = true;
+    pendantLamp.add(brassSocket);
+
+    // 圆润复古搪瓷灯罩外层与反光内层（带卷边）
+    const shadeProfile = [
+      new THREE.Vector2(0.16, 0.06),
+      new THREE.Vector2(0.24, 0.04),
+      new THREE.Vector2(0.42, -0.04),
+      new THREE.Vector2(0.64, -0.18),
+      new THREE.Vector2(0.82, -0.34),
+      new THREE.Vector2(0.92, -0.44),
+      new THREE.Vector2(0.95, -0.47),
+      new THREE.Vector2(0.92, -0.49),
+    ];
+    const shadeGeo = new THREE.LatheGeometry(shadeProfile, 48);
+    const shadeOuter = new THREE.Mesh(shadeGeo, matEnamelOuter);
+    shadeOuter.castShadow = true;
+    shadeOuter.receiveShadow = true;
+    pendantLamp.add(shadeOuter);
+
+    const shadeInner = new THREE.Mesh(shadeGeo, matEnamelInner);
+    pendantLamp.add(shadeInner);
+
+    // 灯罩底部黄铜包边装饰环
+    const rimRing = new THREE.Mesh(new THREE.TorusGeometry(0.935, 0.016, 12, 48), matBrass);
+    rimRing.rotation.x = Math.PI / 2;
+    rimRing.position.y = -0.47;
+    pendantLamp.add(rimRing);
+
+    // 爱迪生暖光钨丝灯泡
+    const bulbGlass = new THREE.Mesh(
+      new THREE.SphereGeometry(0.16, 24, 24),
+      new THREE.MeshStandardMaterial({
+        color: 0xffdf9e,
+        emissive: 0xffa633,
+        emissiveIntensity: 3.2,
+        roughness: 0.15,
+      })
+    );
+    bulbGlass.scale.set(1, 1.25, 1);
+    bulbGlass.position.y = -0.26;
+    pendantLamp.add(bulbGlass);
+
+    // --- 5.4 左侧 CODE COFFEE REPEAT 马克杯 ---
+    const mug = new THREE.Group();
+    mug.position.set(-2.45, 0.3, 1.72);
+    mug.rotation.y = 0.42;
+    pcGroup.add(mug);
+
+    const mugBody = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.28, 0.26, 0.6, 32),
+      new THREE.MeshStandardMaterial({
+        map: makeLabelTexture("CODE", "COFFEE", true, "#d4c3a3", "#2b2016"),
+        roughness: 0.32,
+      })
+    );
+    mugBody.castShadow = true;
+    mugBody.receiveShadow = true;
+    mug.add(mugBody);
+
+    const coffee = new THREE.Mesh(
+      new THREE.CircleGeometry(0.24, 24),
+      new THREE.MeshStandardMaterial({ color: 0x1a0e07, roughness: 0.15, metalness: 0.1 })
+    );
+    coffee.rotation.x = -Math.PI / 2;
+    coffee.position.y = 0.27;
+    mug.add(coffee);
+
+    const mugHandle = new THREE.Mesh(
+      new THREE.TorusGeometry(0.15, 0.035, 12, 24, Math.PI),
+      new THREE.MeshStandardMaterial({ color: 0xd4c3a3, roughness: 0.35 })
+    );
+    mugHandle.position.set(-0.27, 0.02, 0);
+    mugHandle.rotation.z = Math.PI / 2;
+    mug.add(mugHandle);
+
+    // --- 5.5 桌面 3.5 英寸复古软盘 (RETRO SYSTEMS) ---
+    const floppy = new THREE.Group();
+    floppy.position.set(0.95, 0.03, 2.95);
+    floppy.rotation.y = -0.22;
+    pcGroup.add(floppy);
+
+    addRounded(floppy, 0.86, 0.045, 0.9, 0.015, matDarkMetal, 0, 0, 0);
+    addRounded(floppy, 0.44, 0.05, 0.28, 0.008, matSteel, 0.04, 0.002, -0.31);
+    const floppyLabel = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.66, 0.44),
+      new THREE.MeshStandardMaterial({ map: makeLabelTexture("RETRO", "2DD DISK", true) })
+    );
+    floppyLabel.rotation.x = -Math.PI / 2;
+    floppyLabel.position.set(0, 0.026, 0.16);
+    floppy.add(floppyLabel);
+
+    // --- 5.6 右侧经典复古红键游戏摇杆 (Atari Style Joystick) ---
+    const joy = new THREE.Group();
+    joy.position.set(2.55, 0.14, 2.05);
+    joy.rotation.y = -0.35;
+    pcGroup.add(joy);
+
+    addRounded(joy, 0.86, 0.26, 0.92, 0.06, matDarkMetal, 0, 0, 0);
+    // 红色发射键
+    const fireBtn = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.11, 0.09, 20), matRedBtn);
+    fireBtn.position.set(-0.24, 0.15, -0.24);
+    fireBtn.castShadow = true;
+    joy.add(fireBtn);
+    // 摇杆底座与杆身
+    const stickBoot = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.22, 0.12, 20), matDarkMetal);
+    stickBoot.position.set(0.06, 0.16, 0.06);
+    joy.add(stickBoot);
+    const stickShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.075, 0.62, 16), matDarkMetal);
+    stickShaft.position.set(0.06, 0.45, 0.06);
+    stickShaft.castShadow = true;
+    joy.add(stickShaft);
+    const stickTop = new THREE.Mesh(new THREE.SphereGeometry(0.1, 16, 16), matDarkMetal);
+    stickTop.position.set(0.06, 0.78, 0.06);
+    joy.add(stickTop);
+
+    // --- 5.7 右后方叠放的编程参考书 ---
+    const books = new THREE.Group();
+    books.position.set(2.85, 0, 0.25);
+    books.rotation.y = -0.18;
+    pcGroup.add(books);
+    addRounded(books, 1.35, 0.22, 1.75, 0.03, matDarkMetal, 0, 0.11, 0);
+    addRounded(books, 1.28, 0.18, 1.65, 0.03, matKeyBrownAlt, 0.04, 0.31, -0.02);
+    addRounded(books, 1.22, 0.16, 1.58, 0.03, matDarkMetal, -0.02, 0.48, 0.03);
+
+    /* ========================================================================
+       6. 挂载真实可交互的 CRT 屏幕 (CSS3DObject)
+       ======================================================================== */
+    const tpl = document.getElementById("crt-screen-template");
+    const screenNode = tpl.content.firstElementChild.cloneNode(true);
+    // 阻止屏幕内的滚轮事件冒泡到 OrbitControls，确保屏幕内可流畅滚动
+    screenNode.addEventListener("wheel", (e) => e.stopPropagation(), { passive: true });
+    screenNode.addEventListener("pointerdown", (e) => e.stopPropagation());
+    const cssScreen = new CSS3DObject(screenNode);
+    const scaleFactor = scrW / 680;
+    cssScreen.scale.set(scaleFactor, scaleFactor, scaleFactor);
+    cssScreen.position.set(0, 2.28, 0.09);
+    cssScene.add(cssScreen);
+
+    /* ========================================================================
+       7. 屏幕内部交互（开机动画、悬停中文简介、绿屏/琥珀屏切换）
+       ======================================================================== */
+    const DEFAULT_STATUS = "10 items";
+    const statusText = screenNode.querySelector("#statusText");
+    const siteItems = screenNode.querySelectorAll(".site-item");
+    const bootScreen = screenNode.querySelector("#bootScreen");
+    const osWindow = screenNode.querySelector("#osWindow");
+    const winBody = screenNode.querySelector(".win-body");
+    const winTitle = screenNode.querySelector(".win-title");
+    const subpageView = screenNode.querySelector("#subpageView");
+    const subBackBtn = screenNode.querySelector("#subBackBtn");
+    const subUrlText = screenNode.querySelector("#subUrlText");
+    const subRealLink = screenNode.querySelector("#subRealLink");
+    const subContent = screenNode.querySelector("#subContent");
+    const subIframeWrap = screenNode.querySelector("#subIframeWrap");
+    const liveIframeOverlay = document.getElementById("liveIframeOverlay");
+    const subIframe = document.getElementById("subIframe");
+    const robotDock = screenNode.querySelector("#robotDock");
+    const robotAgentBtn = screenNode.querySelector("#robotAgentBtn");
+    const themeToggle = document.getElementById("themeToggle");
+    const themeLabel = document.getElementById("themeLabel");
+    let currentSiteUrl = "";
+    let isLiveFrameOpen = false;
+
+    // 使用用户提供的真实音频：猿猴语音 & 网站点击音效
+    const voiceAudio = new Audio("./voice-goto.mp3");
+    voiceAudio.preload = "auto";
+    const clickAudio = new Audio("./click-sfx.mp3");
+    clickAudio.preload = "auto";
+    let lastSpeakTime = 0;
+
+    function playClickSfx() {
+      try {
+        const sfx = clickAudio.cloneNode();
+        sfx.volume = 0.85;
+        sfx.play().catch(() => {});
+      } catch (e) {}
+    }
+
+    function speakAsRobot(force = false) {
+      const now = Date.now();
+      if (!force && now - lastSpeakTime < 1000) return;
+      lastSpeakTime = now;
+
+      try {
+        voiceAudio.pause();
+        voiceAudio.currentTime = 0;
+        robotAgentBtn.classList.add("speaking");
+        voiceAudio.onended = () => robotAgentBtn.classList.remove("speaking");
+        voiceAudio.onerror = () => robotAgentBtn.classList.remove("speaking");
+        voiceAudio.play().catch(() => robotAgentBtn.classList.remove("speaking"));
+      } catch (e) {
+        robotAgentBtn.classList.remove("speaking");
+      }
+    }
+
+    function syncLiveIframeRect() {
+      if (!isLiveFrameOpen) return;
+      const rect = subIframeWrap.getBoundingClientRect();
+      if (rect.width < 20 || rect.height < 20) {
+        liveIframeOverlay.style.visibility = "hidden";
+        return;
+      }
+      liveIframeOverlay.style.left = `${rect.left}px`;
+      liveIframeOverlay.style.top = `${rect.top}px`;
+      liveIframeOverlay.style.width = `${rect.width}px`;
+      liveIframeOverlay.style.height = `${rect.height}px`;
+    }
+
+    function openLiveSiteInMonitor() {
+      if (!currentSiteUrl) return;
+      isLiveFrameOpen = true;
+      subContent.classList.add("hidden");
+      robotDock.classList.add("hidden");
+      subIframeWrap.classList.add("active");
+      liveIframeOverlay.classList.add("active");
+      subIframe.src = currentSiteUrl;
+      subBackBtn.textContent = "← 复古版";
+      statusText.textContent = "LIVE: " + currentSiteUrl;
+      // 自动平滑推近到正面聚焦屏幕视角，浏览体验最佳
+      targetCamPos = presets.screen.pos.clone();
+      targetLookAt = presets.screen.target.clone();
+      controls.autoRotate = false;
+      autoRotateBtn.classList.remove("active");
+      autoRotateBtn.setAttribute("aria-pressed", "false");
+      syncLiveIframeRect();
+    }
+
+    function exitLiveSiteInMonitor() {
+      isLiveFrameOpen = false;
+      subIframeWrap.classList.remove("active");
+      liveIframeOverlay.classList.remove("active");
+      subIframe.src = "about:blank";
+      subContent.classList.remove("hidden");
+      robotDock.classList.remove("hidden");
+      subBackBtn.textContent = "← BACK";
+    }
+
+    robotAgentBtn.addEventListener("mouseenter", () => speakAsRobot(false));
+    robotAgentBtn.addEventListener("click", (e) => {
+      e.preventDefault();
+      robotAgentBtn.classList.add("clicked");
+      playClickSfx();
+      speakAsRobot(true);
+      openLiveSiteInMonitor();
+    });
+
+    /* 10 个网站的招牌页面复古像素适配模板 */
+    const RETRO_PAGES = {
+      "https://savee.it": {
+        title: "SAVEE.EXE",
+        html: `
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <span class="px-hero">SAVEE // VISUAL FEED</span>
+            <div class="px-pills">
+              <span class="px-pill active">ALL</span>
+              <span class="px-pill">TYPE</span>
+              <span class="px-pill">POSTER</span>
+            </div>
+          </div>
+          <div class="px-grid-3">
+            <div class="px-card" style="min-height:110px;display:flex;flex-direction:column;justify-content:space-between;">
+              <div style="border:1px dashed var(--crt-fg);height:64px;display:flex;align-items:center;justify-content:center;font-family:var(--font-pixel);font-size:18px;">Aa</div>
+              <div class="px-sub">SWISS GRID 84 · [+SAVE]</div>
+            </div>
+            <div class="px-card" style="min-height:110px;display:flex;flex-direction:column;justify-content:space-between;">
+              <div style="background:repeating-linear-gradient(45deg,var(--crt-fg-dim) 0 4px,transparent 4px 10px);height:64px;"></div>
+              <div class="px-sub">BRUTALIST_09 · [+SAVE]</div>
+            </div>
+            <div class="px-card" style="min-height:110px;display:flex;flex-direction:column;justify-content:space-between;">
+              <div style="border:1px solid var(--crt-fg);height:64px;display:flex;align-items:center;justify-content:center;">◐ ◑ ◒</div>
+              <div class="px-sub">BAUHAUS FORM · [+SAVE]</div>
+            </div>
+            <div class="px-card" style="grid-column:span 2;display:flex;align-items:center;justify-content:space-between;">
+              <span class="px-sub">CURATED EDITORIAL ARCHIVE (1,420 SAVES)</span>
+              <span class="px-pill">FOLLOW</span>
+            </div>
+            <div class="px-card" style="text-align:center;">
+              <div style="font-family:var(--font-pixel);font-size:10px;padding:12px 0;">[ 3D WIRE ]</div>
+            </div>
+          </div>
+        `,
+      },
+      "https://www.cosmos.so": {
+        title: "COSMOS.EXE",
+        html: `
+          <div style="display:flex;justify-content:space-between;align-items:center;font-size:16px;">
+            <span>EXPLORE · SEQUENCE · SHOP</span>
+            <span class="px-hero" style="font-size:10px;">COSMOS</span>
+            <span class="px-pill active">JOIN FREE</span>
+          </div>
+          <div class="cosmos-stage">
+            <div class="cosmos-float" style="top:14px;left:18px;transform:rotate(-8deg);">✦</div>
+            <div class="cosmos-float" style="top:12px;right:24px;transform:rotate(10deg);">▣</div>
+            <div class="cosmos-float" style="bottom:18px;left:28px;transform:rotate(6deg);">◈</div>
+            <div class="cosmos-float" style="bottom:16px;right:22px;transform:rotate(-10deg);">❖</div>
+            <div class="cosmos-float" style="top:44%;left:8px;width:34px;height:34px;transform:rotate(12deg);">◐</div>
+            <div class="cosmos-float" style="top:42%;right:10px;width:34px;height:34px;transform:rotate(-12deg);">▲</div>
+            <div class="px-hero" style="font-size:14px;max-width:74%;">FIND YOUR NEXT<br/>SIGNATURE INSPIRATION</div>
+            <div class="cosmos-search"><span>⌕</span><span>Search elements, vibes, bags...</span></div>
+            <span class="px-pill active" style="padding:5px 12px;">JOIN COSMOS FOR FREE</span>
+          </div>
+        `,
+      },
+      "https://www.are.na": {
+        title: "ARE_NA.EXE",
+        html: `
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <span class="px-hero" style="font-size:10px;">** ARE.NA / DESIGN_ARCHIVE</span>
+            <span class="px-sub">ZERO ALGORITHMS · 42 BLOCKS</span>
+          </div>
+          <div class="px-grid-3">
+            <div class="px-card"><div class="px-sub">"Good design is as little design as possible."</div><div style="margin-top:8px;font-size:14px;color:var(--crt-fg-dim);">[+12 CONNECTS]</div></div>
+            <div class="px-card" style="text-align:center;"><div style="border:1px solid var(--crt-fg);padding:18px 4px;font-family:var(--font-pixel);font-size:9px;">IMG_04.BMP</div><div style="margin-top:6px;font-size:14px;">[+8 CONNECTS]</div></div>
+            <div class="px-card"><div class="px-sub">LINK: 1984 Interface Guidelines PDF</div><div style="margin-top:8px;font-size:14px;color:var(--crt-fg-dim);">[+19 CONNECTS]</div></div>
+            <div class="px-card" style="text-align:center;"><div style="border:1px dashed var(--crt-fg);padding:16px 4px;">CHANNEL:<br/>CYBERNETICS</div></div>
+            <div class="px-card"><div class="px-sub">NOTE: Collect, connect, synthesize.</div></div>
+            <div class="px-card" style="display:flex;align-items:center;justify-content:center;"><span class="px-pill">+ ADD BLOCK</span></div>
+          </div>
+        `,
+      },
+      "https://www.awwwards.com": {
+        title: "AWWWARDS.EXE",
+        html: `
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <span class="px-pill active">SITE OF THE DAY</span>
+            <span class="px-sub">DEC 01, 1984 · SCORE 8.32 / 10</span>
+          </div>
+          <div class="px-card" style="text-align:center;padding:14px;">
+            <div class="px-hero" style="font-size:14px;">RETRO_DESKTOP_OS.WEB</div>
+            <div class="px-sub" style="margin-top:4px;">BY STUDIO PIXEL · WEBGL + CSS3D</div>
+          </div>
+          <div class="px-grid-2">
+            <div class="px-card"><div class="px-sub">DESIGN — 8.6</div><div class="px-bar-track"><div class="px-bar-fill" style="width:86%"></div></div></div>
+            <div class="px-card"><div class="px-sub">USABILITY — 8.1</div><div class="px-bar-track"><div class="px-bar-fill" style="width:81%"></div></div></div>
+            <div class="px-card"><div class="px-sub">CREATIVITY — 9.0</div><div class="px-bar-track"><div class="px-bar-fill" style="width:90%"></div></div></div>
+            <div class="px-card"><div class="px-sub">CONTENT — 7.8</div><div class="px-bar-track"><div class="px-bar-fill" style="width:78%"></div></div></div>
+          </div>
+        `,
+      },
+      "https://neal.fun/wiki-spy/": {
+        title: "WIKI_SPY.EXE",
+        html: `
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <span class="px-hero" style="font-size:10px;">WIKI SPY · 44,000 OBJECTS</span>
+            <span class="px-pill active" id="wikiTargetBadge">FIND: [KEY] (0/1)</span>
+          </div>
+          <div class="wikispy-arena" id="wikispyArena">
+            <button type="button" class="wikispy-obj" style="top:16px;left:24px;">[FLOPPY]</button>
+            <button type="button" class="wikispy-obj" style="top:65px;left:150px;">[TEAPOT]</button>
+            <button type="button" class="wikispy-obj" style="top:120px;left:50px;">[CACTUS]</button>
+            <button type="button" class="wikispy-obj" data-target="1" style="top:34px;right:70px;">[KEY]</button>
+            <button type="button" class="wikispy-obj" style="top:138px;right:40px;">[CROWN]</button>
+            <button type="button" class="wikispy-obj" style="top:84px;right:155px;">[SKULL]</button>
+            <button type="button" class="wikispy-obj" style="top:22px;left:245px;">[GLOBE]</button>
+            <button type="button" class="wikispy-obj" style="top:142px;left:220px;">[CAMERA]</button>
+          </div>
+          <div class="px-sub" id="wikiHint">点击画布中的 [KEY] 体验维基百科抠图寻宝！</div>
+        `,
+      },
+      "https://mobbin.com": {
+        title: "MOBBIN.EXE",
+        html: `
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <span class="px-hero" style="font-size:10px;">MOBBIN // UI FLOWS</span>
+            <div class="px-pills"><span class="px-pill active">ONBOARDING</span><span class="px-pill">PAYWALL</span><span class="px-pill">SEARCH</span></div>
+          </div>
+          <div class="px-grid-3">
+            <div class="px-phone">
+              <div style="font-size:13px;border-bottom:1px dashed var(--crt-fg-dim);">01. WELCOME</div>
+              <div style="flex:1;display:flex;align-items:center;justify-content:center;border:1px solid var(--crt-fg-dim);">[ LOGO ]</div>
+              <div class="px-pill active" style="text-align:center;">GET STARTED</div>
+            </div>
+            <div class="px-phone">
+              <div style="font-size:13px;border-bottom:1px dashed var(--crt-fg-dim);">02. SIGN IN</div>
+              <div style="border:1px solid var(--crt-fg-dim);padding:4px;font-size:14px;">email@...</div>
+              <div style="border:1px solid var(--crt-fg-dim);padding:4px;font-size:14px;">••••••••</div>
+              <div class="px-pill active" style="text-align:center;margin-top:auto;">CONTINUE</div>
+            </div>
+            <div class="px-phone">
+              <div style="font-size:13px;border-bottom:1px dashed var(--crt-fg-dim);">03. HOME FEED</div>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;flex:1;">
+                <div style="border:1px solid var(--crt-fg-dim);"></div>
+                <div style="border:1px solid var(--crt-fg-dim);"></div>
+                <div style="border:1px solid var(--crt-fg-dim);"></div>
+                <div style="border:1px solid var(--crt-fg-dim);"></div>
+              </div>
+            </div>
+          </div>
+        `,
+      },
+      "https://archive.org": {
+        title: "ARCHIVE.EXE",
+        html: `
+          <div class="px-hero" style="font-size:11px;">🏛 INTERNET ARCHIVE // WAYBACK MACHINE</div>
+          <div class="cosmos-search" style="width:100%;"><span>URL:</span><span>http://design-inspo.org/1994</span></div>
+          <div class="px-card">
+            <div class="px-sub" style="margin-bottom:8px;">SAVED 1,984 TIMES BETWEEN 1996 AND 2026:</div>
+            <div style="display:flex;align-items:flex-end;gap:6px;height:78px;border-bottom:1px solid var(--crt-fg);padding:4px 0;">
+              <div style="flex:1;height:25%;background:var(--crt-fg-dim);"></div>
+              <div style="flex:1;height:40%;background:var(--crt-fg-dim);"></div>
+              <div style="flex:1;height:68%;background:var(--crt-fg);"></div>
+              <div style="flex:1;height:52%;background:var(--crt-fg-dim);"></div>
+              <div style="flex:1;height:90%;background:var(--crt-fg);"></div>
+              <div style="flex:1;height:75%;background:var(--crt-fg);"></div>
+              <div style="flex:1;height:100%;background:var(--crt-fg-bright);"></div>
+            </div>
+            <div style="display:flex;justify-content:space-between;font-size:14px;margin-top:4px;">
+              <span>1996</span><span>2004</span><span>2012</span><span>2020</span><span>2026</span>
+            </div>
+          </div>
+        `,
+      },
+      "https://publicdomainreview.org": {
+        title: "PDR_1660.EXE",
+        html: `
+          <div style="text-align:center;border-bottom:1px dashed var(--crt-fg-dim);padding-bottom:6px;">
+            <div class="px-hero" style="font-size:10px;">THE PUBLIC DOMAIN REVIEW</div>
+            <div class="px-sub">ESSAYS · COLLECTIONS · CURATED ARCHIVES</div>
+          </div>
+          <div class="px-grid-2">
+            <div class="px-card" style="display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:145px;">
+              <div style="font-size:28px;letter-spacing:4px;">☀ ☽ ★</div>
+              <div class="px-sub" style="margin-top:8px;">FIG. 14 — CELESTIAL ATLAS (1660)</div>
+            </div>
+            <div class="px-card">
+              <div class="px-hero" style="font-size:9px;margin-bottom:6px;">MAPS OF IMAGINARY WORLDS</div>
+              <div class="px-sub">Exploring centuries of public domain engravings, woodcuts, and forgotten botanical plates curated for modern eyes.</div>
+            </div>
+          </div>
+        `,
+      },
+      "https://www.design-museum.com": {
+        title: "VITRA_CAT.EXE",
+        html: `
+          <div class="px-hero" style="font-size:10px;">VITRA DESIGN MUSEUM // COLLECTION</div>
+          <div class="px-grid-2">
+            <div class="px-card" style="display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:150px;">
+              <svg viewBox="0 0 16 16" width="64" height="64" shape-rendering="crispEdges">
+                <rect x="4" y="2" width="2" height="12" fill="currentColor"/>
+                <rect x="4" y="8" width="8" height="2" fill="currentColor"/>
+                <rect x="10" y="8" width="2" height="6" fill="currentColor"/>
+                <rect x="6" y="3" width="4" height="3" fill="currentColor" opacity="0.65"/>
+              </svg>
+              <div class="px-sub">INV. NO: VDM-0196</div>
+            </div>
+            <div class="px-card" style="display:flex;flex-direction:column;gap:6px;">
+              <div class="px-hero" style="font-size:10px;">PANTON CHAIR</div>
+              <div class="px-sub">DESIGNER: Verner Panton</div>
+              <div class="px-sub">YEAR: 1960 / 1967</div>
+              <div class="px-sub">MATERIAL: Cantilevered Molded Plastic</div>
+              <div class="px-pill active" style="align-self:flex-start;">ARCHIVAL RECORD</div>
+            </div>
+          </div>
+        `,
+      },
+      "https://www.itsnicethat.com": {
+        title: "NICETHAT.EXE",
+        html: `
+          <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1.5px solid var(--crt-fg);padding-bottom:6px;">
+            <span class="px-hero" style="font-size:11px;">IT'S NICE THAT</span>
+            <div class="px-pills"><span class="px-pill active">GRAPHIC</span><span class="px-pill">ILLUS</span><span class="px-pill">BRAND</span></div>
+          </div>
+          <div class="px-card">
+            <div class="px-pill" style="margin-bottom:6px;display:inline-block;">FEATURED STORY</div>
+            <div class="px-hero" style="font-size:10px;">HOW 1980s PIXEL TYPOGRAPHY IS SHAPING NEW BRAND IDENTITIES</div>
+          </div>
+          <div class="px-grid-2">
+            <div class="px-card"><div class="px-sub">01. Studio explores tactile Risograph zines</div></div>
+            <div class="px-card"><div class="px-sub">02. Modular grid systems in modern web craft</div></div>
+          </div>
+        `,
+      },
+    };
+
+    function openRetroPage(url, desc) {
+      const page = RETRO_PAGES[url];
+      if (!page) return;
+      currentSiteUrl = url;
+      exitLiveSiteInMonitor();
+      winTitle.textContent = page.title;
+      subUrlText.textContent = url;
+      subRealLink.href = url;
+      robotAgentBtn.href = url;
+      robotAgentBtn.classList.remove("clicked");
+      subContent.innerHTML = page.html;
+      winBody.classList.add("hidden");
+      subpageView.classList.add("active");
+      subContent.scrollTop = 0;
+      statusText.textContent = desc || page.title;
+
+      // 如果是 Wiki Spy，绑定趣味点击寻宝交互
+      const arena = subContent.querySelector("#wikispyArena");
+      if (arena) {
+        const badge = subContent.querySelector("#wikiTargetBadge");
+        const hint = subContent.querySelector("#wikiHint");
+        arena.querySelectorAll(".wikispy-obj").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            if (btn.dataset.target === "1") {
+              btn.classList.add("found");
+              badge.textContent = "FOUND: [KEY] (1/1) ✓";
+              hint.textContent = "太棒了！你在像素档案馆里找到了 [KEY]！";
+            } else {
+              hint.textContent = `这是 ${btn.textContent}，再找找 [KEY] 在哪儿！`;
+            }
+          });
+        });
+      }
+    }
+
+    function closeRetroPage() {
+      voiceAudio.pause();
+      voiceAudio.currentTime = 0;
+      exitLiveSiteInMonitor();
+      robotAgentBtn.classList.remove("speaking");
+      subpageView.classList.remove("active");
+      winBody.classList.remove("hidden");
+      winTitle.textContent = "DESIGN_INSPO.EXE";
+      statusText.textContent = DEFAULT_STATUS;
+    }
+
+    subBackBtn.addEventListener("click", () => {
+      playClickSfx();
+      if (isLiveFrameOpen) {
+        exitLiveSiteInMonitor();
+      } else {
+        closeRetroPage();
+      }
+    });
+
+    const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    function applyTheme(theme) {
+      const isAmber = theme === "amber";
+      document.documentElement.setAttribute("data-theme", isAmber ? "amber" : "green");
+      themeToggle.setAttribute("aria-pressed", String(isAmber));
+      themeLabel.textContent = isAmber ? "AMBER CRT" : "GREEN CRT";
+      crtGlowLight.color.setHex(isAmber ? 0xe5a349 : 0x67c978);
+    }
+
+    try {
+      const savedTheme = localStorage.getItem("retro_crt_theme");
+      if (savedTheme === "amber" || savedTheme === "green") applyTheme(savedTheme);
+    } catch (e) {}
+
+    themeToggle.addEventListener("click", () => {
+      const next = document.documentElement.getAttribute("data-theme") === "amber" ? "green" : "amber";
+      applyTheme(next);
+      try { localStorage.setItem("retro_crt_theme", next); } catch (e) {}
+    });
+
+    if (prefersReducedMotion) {
+      bootScreen.classList.add("hidden");
+      osWindow.classList.add("ready");
+    } else {
+      bootScreen.querySelectorAll(".boot-line").forEach((line, i) => {
+        setTimeout(() => line.classList.add("show"), 160 + i * 210);
+      });
+      setTimeout(() => {
+        bootScreen.classList.add("hidden");
+        osWindow.classList.add("ready");
+      }, 1150);
+    }
+
+    siteItems.forEach((item) => {
+      const desc = item.getAttribute("data-desc") || DEFAULT_STATUS;
+      item.addEventListener("mouseenter", () => (statusText.textContent = desc));
+      item.addEventListener("focus", () => (statusText.textContent = desc));
+      item.addEventListener("mouseleave", () => (statusText.textContent = DEFAULT_STATUS));
+      item.addEventListener("blur", () => (statusText.textContent = DEFAULT_STATUS));
+      item.addEventListener("click", (e) => {
+        e.preventDefault();
+        playClickSfx();
+        if (!prefersReducedMotion) {
+          item.classList.remove("is-clicked");
+          void item.offsetWidth;
+          item.classList.add("is-clicked");
+        }
+        openRetroPage(item.getAttribute("href"), desc);
+      });
+    });
+
+    /* ========================================================================
+       8. 快捷视角与 360° 巡航
+       ======================================================================== */
+    const presets = {
+      front:  { pos: new THREE.Vector3(0.45, 2.55, 9.2), target: new THREE.Vector3(0, 1.75, 0.25) },
+      screen: { pos: new THREE.Vector3(0, 2.28, 4.35),   target: new THREE.Vector3(0, 2.28, 0.05) },
+      back:   { pos: new THREE.Vector3(-4.2, 2.9, -6.4), target: new THREE.Vector3(0, 1.5, -0.6) },
+    };
+
+    let targetCamPos = null;
+    let targetLookAt = null;
+
+    document.querySelectorAll("[data-view]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("[data-view]").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        const p = presets[btn.dataset.view];
+        targetCamPos = p.pos.clone();
+        targetLookAt = p.target.clone();
+        controls.autoRotate = false;
+        autoRotateBtn.classList.remove("active");
+        autoRotateBtn.setAttribute("aria-pressed", "false");
+      });
+    });
+
+    const autoRotateBtn = document.getElementById("autoRotateBtn");
+    autoRotateBtn.addEventListener("click", () => {
+      controls.autoRotate = !controls.autoRotate;
+      autoRotateBtn.classList.toggle("active", controls.autoRotate);
+      autoRotateBtn.setAttribute("aria-pressed", String(controls.autoRotate));
+      targetCamPos = null;
+      targetLookAt = null;
+    });
+
+    controls.addEventListener("start", () => {
+      targetCamPos = null;
+      targetLookAt = null;
+    });
+
+    /* ========================================================================
+       9. 渲染循环（背面自动隐藏屏幕，防止穿帮）
+       ======================================================================== */
+    const screenNormal = new THREE.Vector3(0, 0, 1);
+    const camToScreen = new THREE.Vector3();
+    const clock = new THREE.Clock();
+
+    function animate() {
+      requestAnimationFrame(animate);
+
+      if (targetCamPos && targetLookAt) {
+        camera.position.lerp(targetCamPos, 0.08);
+        controls.target.lerp(targetLookAt, 0.08);
+        if (camera.position.distanceTo(targetCamPos) < 0.03) {
+          targetCamPos = null;
+          targetLookAt = null;
+        }
+      }
+
+      controls.update();
+
+      const t = clock.getElapsedTime();
+      if (!prefersReducedMotion) {
+        matLedRed.emissiveIntensity = 1.8 + Math.sin(t * 2.4) * 0.55;
+      }
+
+      camToScreen.subVectors(camera.position, cssScreen.position).normalize();
+      const isFront = camToScreen.dot(screenNormal) > 0.08;
+      screenNode.style.visibility = isFront ? "visible" : "hidden";
+
+      renderer.render(scene, camera);
+      cssRenderer.render(cssScene, camera);
+
+      if (isLiveFrameOpen) {
+        liveIframeOverlay.style.visibility = isFront ? "visible" : "hidden";
+        if (isFront) syncLiveIframeRect();
+      }
+    }
+
+    animate();
+
+    window.addEventListener("resize", () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      cssRenderer.setSize(window.innerWidth, window.innerHeight);
+    });
+  </script>
+</body>
+</html>
